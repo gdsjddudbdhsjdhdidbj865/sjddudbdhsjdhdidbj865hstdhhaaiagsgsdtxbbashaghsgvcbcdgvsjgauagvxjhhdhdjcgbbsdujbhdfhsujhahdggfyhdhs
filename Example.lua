@@ -281,6 +281,29 @@ local PopupButton = LeftGroupBox:AddButton({
 	},
 })
 
+-- Mini window (floating window)
+-- A mini window stays open while you use its controls, including color pickers.
+local MiniWindow = Library:CreateMiniWindow({
+	Title = "Mini window",
+	Position = UDim2.fromOffset(730, 80),
+	Size = UDim2.fromOffset(210, 60),
+	Visible = false,
+})
+
+MiniWindow:AddLabel("Floating mini window")
+MiniWindow:AddLabel("Mini window color"):AddColorPicker("MiniWindowColor", {
+	Default = Color3.fromRGB(255, 167, 217),
+	Title = "Mini window color",
+})
+
+LeftGroupBox:AddButton({
+	Text = "Toggle mini window",
+	Func = function()
+		MiniWindow:Toggle()
+	end,
+	Tooltip = "Shows or hides the floating mini window",
+})
+
 --[[
 	NOTE: You can chain the button methods!
 	EXAMPLE:
@@ -667,6 +690,7 @@ LeftGroupBox:AddLabel("Color"):AddColorPicker("ColorPicker", {
 	Default = Color3.new(0, 1, 0), -- Bright green
 	Title = "Some color", -- Optional. Allows you to have a custom color picker title (when you open it)
 	Transparency = 0, -- Optional. Sets the starting transparency for the color picker
+	AllowGradient = false, -- Optional. Hides the Solid and Gradient buttons for a normal color picker
 
 	Callback = function(Value, Transparency)
 		print("[cb] Color changed!", Value, "| Transparency:", Transparency)
@@ -679,6 +703,36 @@ Options.ColorPicker:OnChanged(function()
 end)
 
 Options.ColorPicker:SetValueRGB(Color3.fromRGB(0, 255, 140))
+
+-- ColorPicker modes
+-- Every color picker has Solid and Gradient mode buttons.
+-- Solid mode picks one color. Gradient mode picks a color for each stop.
+-- Click a stop to edit its color with the wheel, or use + stop and - stop.
+-- GetMode returns "Solid" or "Gradient". SetMode switches the mode.
+-- Pass Mode = "Gradient" in the info table to open in Gradient mode.
+-- Pass AllowGradient = false in the info table to hide the gradient controls.
+-- GetGradient returns a ColorSequence.
+-- GetGradientStops returns { { Position = 0, Color = Color3 } }.
+-- SetGradient accepts a ColorSequence and SetGradientStops accepts a stop table.
+
+LeftGroupBox:AddLabel("Gradient"):AddColorPicker("GradientPicker", {
+	Default = Color3.fromRGB(255, 167, 217),
+	Title = "Gradient picker",
+	Mode = "Gradient",
+
+	Callback = function(Value, Transparency)
+		print("[cb] Gradient stop color:", Value, "| Transparency:", Transparency)
+	end,
+})
+
+Options.GradientPicker:SetGradient(ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 167, 217)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
+}))
+
+Options.GradientPicker:OnGradientChanged(function(Sequence)
+	print("[cb] Gradient changed:", Sequence)
+end)
 
 -- Label:AddKeyPicker
 -- Arguments: Idx, Info
@@ -694,7 +748,7 @@ LeftGroupBox:AddLabel("Keybind"):AddKeyPicker("KeyPicker", {
 	SyncToggleState = false,
 
 	-- You can define custom Modes but I have never had a use for it.
-	Mode = "Toggle", -- Modes: Always, Toggle, Hold, Press (example down below)
+	Mode = "Toggle", -- Modes: Always, Toggle, Hold, None, Press (example down below)
 
 	Text = "Auto lockpick safes", -- Text to display in the keybind menu
 	NoUI = false, -- Set to true if you want to hide from the Keybind menu,
@@ -890,6 +944,15 @@ local MenuGroup = SettingsTab:AddLeftGroupbox("Menu")
 
 MenuGroup:AddToggle("KeybindMenuOpen", { Default = Library.KeybindFrame.Visible, Text = "Open Keybind Menu", Callback = function(value) Library.KeybindFrame.Visible = value end })
 MenuGroup:AddToggle("ShowCustomCursor", { Text = "Custom Cursor", Default = Library.ShowCustomCursor ~= false, Callback = function(Value) Library.ShowCustomCursor = Value end })
+
+local WatermarkToggle = MenuGroup:AddToggle("Watermark", {
+	Text = (Library.Watermark and Library.Watermark.Visible) and "Hide Watermark" or "Show Watermark",
+	Default = (Library.Watermark and Library.Watermark.Visible) or false,
+	Callback = function(Value)
+		Library:SetWatermarkVisibility(Value)
+	end,
+})
+Library.WatermarkToggle = WatermarkToggle
 MenuGroup:AddToggle("NotificationSound", {
 	Text = "Notification sound",
 	Default = Library.NotificationSoundEnabled ~= false,
