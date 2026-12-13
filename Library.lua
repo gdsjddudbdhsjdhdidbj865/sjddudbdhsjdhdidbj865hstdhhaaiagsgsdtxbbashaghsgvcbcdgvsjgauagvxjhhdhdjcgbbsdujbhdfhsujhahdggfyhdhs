@@ -60,6 +60,8 @@ local Library = {
     CornerRadius = UDim.new(0, 3),
     ScrollBarThickness = 4,
     DropdownScrollBarThickness = 14,
+    TabScrollBarThickness = 3,
+    SubTabScrollBarThickness = 2,
 
     IsMobile = InputService.TouchEnabled,
     IsTouchDevice = InputService.TouchEnabled and not InputService.MouseEnabled,
@@ -309,6 +311,10 @@ function Library:UpdateScrollBars()
                 if Descendant:IsA('ScrollingFrame') then
                     if Descendant:GetAttribute('DropdownScroll') then
                         Descendant.ScrollBarThickness = Library.DropdownScrollBarThickness
+                    elseif Descendant:GetAttribute('TabScroll') then
+                        Descendant.ScrollBarThickness = Library.TabScrollBarThickness
+                    elseif Descendant:GetAttribute('SubTabScroll') then
+                        Descendant.ScrollBarThickness = Library.SubTabScrollBarThickness
                     else
                         Descendant.ScrollBarThickness = Library.ScrollBarThickness
                     end
@@ -349,6 +355,14 @@ function Library:SetCustomization(Config)
 
     if tonumber(Config.DropdownScrollBarThickness) then
         Library.DropdownScrollBarThickness = tonumber(Config.DropdownScrollBarThickness)
+    end
+
+    if tonumber(Config.TabScrollBarThickness) then
+        Library.TabScrollBarThickness = tonumber(Config.TabScrollBarThickness)
+    end
+
+    if tonumber(Config.SubTabScrollBarThickness) then
+        Library.SubTabScrollBarThickness = tonumber(Config.SubTabScrollBarThickness)
     end
 
     if type(Config.UseBlur) == 'boolean' then
@@ -583,14 +597,7 @@ function Library:SetControllerFocus(Object)
             Parent = Parent.Parent
         end
         if Parent and Parent:IsA('ScrollingFrame') then
-            local Top = (Object.AbsolutePosition.Y - Parent.AbsolutePosition.Y) + Parent.CanvasPosition.Y
-            local Bottom = Top + Object.AbsoluteSize.Y
-
-            if Top < Parent.CanvasPosition.Y then
-                Parent.CanvasPosition = Vector2.new(Parent.CanvasPosition.X, math.max(Top - 4, 0))
-            elseif Bottom > Parent.CanvasPosition.Y + Parent.AbsoluteSize.Y then
-                Parent.CanvasPosition = Vector2.new(Parent.CanvasPosition.X, Bottom - Parent.AbsoluteSize.Y + 4)
-            end
+            Library:ScrollIntoView(Parent, Object)
         end
     elseif Stroke then
         Stroke.Parent = nil
@@ -827,6 +834,171 @@ function Library:Delay(Seconds, Callback)
     return Timer
 end;
 
+function Library:IsTapInput(Input)
+    return Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch
+end
+
+function Library:GetScrollingParent(Object)
+    local Parent = Object
+    while Parent do
+        if Parent:IsA('ScrollingFrame') then
+            return Parent
+        end
+        Parent = Parent.Parent
+    end
+end
+
+function Library:WatchScroll(Frame)
+    if not Frame or not Frame:IsA('ScrollingFrame') or Frame:GetAttribute('ScrollWatched') then
+        return
+    end
+
+    Frame:SetAttribute('ScrollWatched', true)
+    Library:TrackedConnect(Frame:GetPropertyChangedSignal('CanvasPosition'), function()
+        Library.LastScrollTime = tick()
+    end)
+end
+
+function Library:IsScrollRecent(Tolerance)
+    return (tick() - (Library.LastScrollTime or 0)) < (Tolerance or 0.2)
+end
+
+function Library:ScrollIntoView(Frame, Object)
+    if not Frame or not Object or not Frame.Visible or not Frame.Parent then
+        return
+    end
+
+    local Horizontal = Frame.ScrollingDirection == Enum.ScrollingDirection.X
+    local Canvas = Horizontal and Frame.CanvasPosition.X or Frame.CanvasPosition.Y
+    local ViewSize = Horizontal and Frame.AbsoluteSize.X or Frame.AbsoluteSize.Y
+    local Pos = Horizontal and (Object.AbsolutePosition.X - Frame.AbsolutePosition.X) or (Object.AbsolutePosition.Y - Frame.AbsolutePosition.Y)
+    local Length = Horizontal and Object.AbsoluteSize.X or Object.AbsoluteSize.Y
+    local Offset = Pos + Canvas
+    local NewCanvas
+
+    if Offset < Canvas then
+        NewCanvas = math.max(Offset - 4, 0)
+    elseif Offset + Length > Canvas + ViewSize then
+        NewCanvas = Offset + Length - ViewSize + 4
+    else
+        return
+    end
+
+    if Horizontal then
+        Frame.CanvasPosition = Vector2.new(NewCanvas, Frame.CanvasPosition.Y)
+    else
+        Frame.CanvasPosition = Vector2.new(Frame.CanvasPosition.X, NewCanvas)
+    end
+end
+
+function Library:SetScrollLocked(Object, Locked)
+    local Frame = Library:GetScrollingParent(Object)
+    while Frame do
+        Frame.ScrollingEnabled = not Locked
+        Frame = Library:GetScrollingParent(Frame.Parent)
+    end
+end
+
+function Library:LockScrollWhileHeld(Object)
+    local Active = false
+
+    local function Release()
+        if not Active then
+            return
+        end
+        Active = false
+        Library:SetScrollLocked(Object, false)
+    end
+
+    Object.InputBegan:Connect(function(Input)
+        if not Library:IsTapInput(Input) then
+            return
+        end
+
+        Active = true
+        Library:SetScrollLocked(Object, true)
+
+        local Connection
+        Connection = Input.Changed:Connect(function()
+            if Input.UserInputState == Enum.UserInputState.End then
+                Connection:Disconnect()
+                Release()
+            end
+        end)
+        task.delay(10, Release)
+    end)
+
+    Library:OnUnload(Release)
+end
+
+function Library:ConnectTap(Object, Callback)
+    Object.InputBegan:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+            Callback(Input)
+            return
+        end
+        if Input.UserInputType ~= Enum.UserInputType.Touch then
+            return
+        end
+
+        local Scrolling = Library:GetScrollingParent(Object)
+        local StartPosition = Input.Position
+        local StartCanvas = Scrolling and Scrolling.CanvasPosition or Vector2.zero
+        local Moved = false
+
+        local Connection
+        Connection = Input.Changed:Connect(function()
+            if (Input.Position - StartPosition).Magnitude > 8 then
+                Moved = true
+            end
+
+            if Input.UserInputState ~= Enum.UserInputState.End then
+                return
+            end
+            Connection:Disconnect()
+
+            if Moved then
+                return
+            end
+            if Scrolling and (Scrolling.CanvasPosition - StartCanvas).Magnitude > 2 then
+                return
+            end
+            if Library:IsScrollRecent() then
+                return
+            end
+
+            Callback(Input)
+        end)
+    end)
+end
+
+function Library:MakeWheelScrollable(Frame)
+    if not Frame or Frame:GetAttribute('WheelScroll') then
+        return
+    end
+
+    Frame:SetAttribute('WheelScroll', true)
+    Library:TrackedConnect(InputService.InputChanged, function(Input)
+        if Input.UserInputType ~= Enum.UserInputType.MouseWheel then
+            return
+        end
+        if not Frame.Visible or not Frame.Parent then
+            return
+        end
+        if not Library:IsMouseOverFrame(Frame) then
+            return
+        end
+
+        local Max = math.max(Frame.AbsoluteCanvasSize.X - Frame.AbsoluteSize.X, 0)
+        if Max <= 0 then
+            return
+        end
+
+        local X = math.clamp(Frame.CanvasPosition.X - Input.Position.Y * 24, 0, Max)
+        Frame.CanvasPosition = Vector2.new(X, Frame.CanvasPosition.Y)
+    end)
+end
+
 function Library:Create(Class, Properties)
     local _Instance = Class;
     if type(Class) == 'string' then
@@ -849,6 +1021,10 @@ function Library:Create(Class, Properties)
     end
 
     Library:AddCorner(_Instance)
+
+    if _Instance:IsA('ScrollingFrame') then
+        Library:WatchScroll(_Instance)
+    end
 
     return _Instance;
 end;
@@ -1893,6 +2069,7 @@ do
             ColorPicker:Display();
         end;
 
+        Library:LockScrollWhileHeld(SatVibMap)
         SatVibMap.InputBegan:Connect(function(Input)
             if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
                 local function UpdateColor(PosX, PosY)
@@ -1927,6 +2104,7 @@ do
                 end)
             end
         end);
+        Library:LockScrollWhileHeld(HueSelectorInner)
         HueSelectorInner.InputBegan:Connect(function(Input)
             if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
                 local function UpdateHue(PosY)
@@ -1971,6 +2149,7 @@ do
         end);
 
         if TransparencyBoxInner then
+            Library:LockScrollWhileHeld(TransparencyBoxInner)
             TransparencyBoxInner.InputBegan:Connect(function(Input)
                 if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
                     local function UpdateAlpha(PosX)
@@ -2753,9 +2932,9 @@ do
                 return true
             end
 
-            Button.Outer.InputBegan:Connect(function(Input)
+            Library:ConnectTap(Button.Outer, function(Input)
                 if not ValidateClick(Input) then return end
- 
+
                 if Button.Locked then return end
 
                 if Button.DoubleClick then
@@ -3248,21 +3427,22 @@ do
             Library:SafeCallback(Toggle.Changed, Toggle.Value);
             Library:UpdateDependencyBoxes();
         end;
-        ToggleRegion.InputBegan:Connect(function(Input)
-            if (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) and not Library:MouseIsOverOpenedFrame() then
-                if Library.PopupClickTime and tick() - Library.PopupClickTime < 0.15 then
+        Library:ConnectTap(ToggleRegion, function(Input)
+            if Library:MouseIsOverOpenedFrame() then
+                return
+            end
+            if Library.PopupClickTime and tick() - Library.PopupClickTime < 0.15 then
+                return
+            end
+            if Toggle.PopupGear and Toggle.PopupGear.Parent then
+                local Pos, Size = Toggle.PopupGear.AbsolutePosition, Toggle.PopupGear.AbsoluteSize
+                if Input.Position.X >= Pos.X and Input.Position.X <= Pos.X + Size.X
+                    and Input.Position.Y >= Pos.Y and Input.Position.Y <= Pos.Y + Size.Y then
                     return
                 end
-                if Toggle.PopupGear and Toggle.PopupGear.Parent then
-                    local Pos, Size = Toggle.PopupGear.AbsolutePosition, Toggle.PopupGear.AbsoluteSize
-                    if Input.Position.X >= Pos.X and Input.Position.X <= Pos.X + Size.X
-                        and Input.Position.Y >= Pos.Y and Input.Position.Y <= Pos.Y + Size.Y then
-                        return
-                    end
-                end
-                Toggle:SetValue(not Toggle.Value)
-                Library:AttemptSave();
-            end;
+            end
+            Toggle:SetValue(not Toggle.Value)
+            Library:AttemptSave();
         end);
         Library:AddFocusable(ToggleOuter, {
             Activate = function()
@@ -3489,6 +3669,7 @@ do
             Library:SafeCallback(Slider.Callback, Slider.Value);
             Library:SafeCallback(Slider.Changed, Slider.Value);
         end;
+        Library:LockScrollWhileHeld(SliderInner)
         SliderInner.InputBegan:Connect(function(Input)
             if (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) and not Library:MouseIsOverOpenedFrame() then
                 if Slider.Editing then
@@ -3959,6 +4140,8 @@ do
         Plot:GetPropertyChangedSignal('AbsoluteSize'):Connect(Update)
         task.defer(Update)
 
+        Library:LockScrollWhileHeld(Plot)
+
         for Index = 1, PointCount do
             local Handle = Handles[Index]
             local function SetPointValue(Value)
@@ -3968,6 +4151,7 @@ do
                 Library:SafeCallback(Curve.Changed, Curve.Value)
             end
 
+            Library:LockScrollWhileHeld(Handle)
             Handle.InputBegan:Connect(function(Input)
                 if not (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) then
                     return
@@ -4910,11 +5094,12 @@ do
                 end
             end
 
-            Button.InputBegan:Connect(function(Input)
-                if (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) and not Library:MouseIsOverOpenedFrame() then
-                    Tab:Show()
-                    Tab:Resize()
+            Library:ConnectTap(Button, function()
+                if Library:MouseIsOverOpenedFrame() then
+                    return
                 end
+                Tab:Show()
+                Tab:Resize()
             end)
 
             Library:AddFocusable(Button, {
@@ -4959,12 +5144,12 @@ end;
 
 function Library:CreatePopup(Config)
     Config = Config or {}
-    local Popup = { Type = 'Popup'; Title = Config.Title or 'Options' }
+    local Popup = { Type = 'Popup'; Title = Config.Title or 'Options'; Anchor = nil }
     local Width = Config.Width or 200
 
     local Outer = Library:Create('Frame', {
         BackgroundColor3 = Color3.new(0, 0, 0);
-        BackgroundTransparency = 0.08;
+        BackgroundTransparency = 0;
         BorderSizePixel = 0;
         Size = UDim2.fromOffset(Width, 24);
         Visible = false;
@@ -4981,10 +5166,20 @@ function Library:CreatePopup(Config)
     })
     Library:AddToRegistry(Inner, { BackgroundColor3 = 'MainColor' })
 
+    local AccentBar = Library:Create('Frame', {
+        BackgroundColor3 = Library.AccentColor;
+        BorderSizePixel = 0;
+        Size = UDim2.new(1, 0, 0, 2);
+        ZIndex = 6;
+        Parent = Inner;
+    })
+    Library:AddToRegistry(AccentBar, { BackgroundColor3 = 'AccentColor' })
+
     local TitleBar = Library:Create('Frame', {
         BackgroundColor3 = Library.BackgroundColor;
         BorderSizePixel = 0;
-        Size = UDim2.new(1, 0, 0, 20);
+        Position = UDim2.fromOffset(0, 2);
+        Size = UDim2.new(1, 0, 0, 18);
         ZIndex = 3;
         Parent = Inner;
     })
@@ -5003,7 +5198,7 @@ function Library:CreatePopup(Config)
     local CloseButton = Library:CreateLabel({
         Active = true;
         Position = UDim2.new(1, -18, 0, 0);
-        Size = UDim2.fromOffset(16, 20);
+        Size = UDim2.fromOffset(16, 18);
         TextSize = Library.FontSize;
         Text = 'X';
         TextColor3 = Library.AccentColor;
@@ -5036,11 +5231,85 @@ function Library:CreatePopup(Config)
         Parent = Container;
     })
 
+    local function GetScreenArea()
+        local Camera = workspace.CurrentCamera
+        local Viewport = (Camera and Camera.ViewportSize) or Vector2.new(1280, 720)
+        local Origin, BottomInset = Vector2.zero, Vector2.zero
+        local Gui = Outer.Parent
+
+        if Gui and Gui:IsA('ScreenGui') and not Gui.IgnoreGuiInset then
+            local Success, TopLeft, BottomRight = pcall(function()
+                return game:GetService('GuiService'):GetGuiInset()
+            end)
+
+            if Success and typeof(TopLeft) == 'Vector2' then
+                Origin = TopLeft
+                if typeof(BottomRight) == 'Vector2' then
+                    BottomInset = BottomRight
+                end
+            end
+        end
+
+        return Origin, Viewport - Origin - BottomInset
+    end
+
+    function Popup:Place(Anchor)
+        if Anchor then
+            Popup.Anchor = Anchor
+        end
+        Anchor = Popup.Anchor
+
+        local Origin, Area = GetScreenArea()
+        local Margin = 6
+        local Width = math.max(Outer.Size.X.Offset, 1)
+        local Height = math.max(Outer.Size.Y.Offset, 1)
+        local MaxX = math.max(Margin, Area.X - Width - Margin)
+        local MaxY = math.max(Margin, Area.Y - Height - Margin)
+        local X, Y
+
+        if Anchor and Anchor.Parent then
+            local AnchorPos, AnchorSize = Anchor.AbsolutePosition - Origin, Anchor.AbsoluteSize
+            X = AnchorPos.X
+            Y = AnchorPos.Y + AnchorSize.Y + 2
+
+            if Y > MaxY then
+                local Above = AnchorPos.Y - Height - 2
+                if Above >= Margin then
+                    Y = Above
+                end
+            end
+        else
+            X = (Area.X - Width) / 2
+            Y = (Area.Y - Height) / 2
+        end
+
+        Outer.Position = UDim2.fromOffset(math.clamp(X, Margin, MaxX), math.clamp(Y, Margin, MaxY))
+    end
+
+    function Popup:ClampToScreen()
+        local _, Area = GetScreenArea()
+        local Margin = 6
+        local MaxX = math.max(Margin, Area.X - Outer.Size.X.Offset - Margin)
+        local MaxY = math.max(Margin, Area.Y - Outer.Size.Y.Offset - Margin)
+        local X = math.clamp(Outer.Position.X.Offset, Margin, MaxX)
+        local Y = math.clamp(Outer.Position.Y.Offset, Margin, MaxY)
+
+        if X ~= Outer.Position.X.Offset or Y ~= Outer.Position.Y.Offset then
+            Outer.Position = UDim2.fromOffset(X, Y)
+        end
+    end
+
     function Popup:Resize()
         local ContentHeight = Layout.AbsoluteContentSize.Y
-        local VisibleHeight = math.min(ContentHeight, MaxHeight)
+        local _, Area = GetScreenArea()
+        local Limit = math.min(MaxHeight, math.max(Area.Y - 80, 80))
+        local VisibleHeight = math.min(ContentHeight, Limit)
         Container.Size = UDim2.new(1, -8, 0, VisibleHeight)
         Outer.Size = UDim2.fromOffset(Width, 22 + VisibleHeight + 8)
+
+        if Outer.Visible then
+            Popup:ClampToScreen()
+        end
     end
     Layout:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(function()
         Popup:Resize()
@@ -5052,12 +5321,9 @@ function Library:CreatePopup(Config)
 
     function Popup:Show(Anchor)
         Popup:Resize()
-        local Viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-        local AnchorPos = Anchor and Anchor.AbsolutePosition or Vector2.new(0, 0)
-        local X = math.clamp(AnchorPos.X, 4, math.max(4, Viewport.X - Outer.Size.X.Offset - 4))
-        local Y = math.clamp(AnchorPos.Y + (Anchor and Anchor.AbsoluteSize.Y or 0) + 2, 4, math.max(4, Viewport.Y - Outer.Size.Y.Offset - 4))
-        Outer.Position = UDim2.fromOffset(X, Y)
+        Popup:Place(Anchor)
         Outer.Visible = true
+        Popup:ClampToScreen()
     end
 
     function Popup:Toggle(Anchor)
@@ -5075,14 +5341,18 @@ function Library:CreatePopup(Config)
     end)
     Library:AddFocusable(CloseButton, { Activate = function() Popup:Hide() end })
 
-    Library:Create('UIGradient', {
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Library:GetDarkerColor(Library.MainColor)),
-            ColorSequenceKeypoint.new(1, Library.MainColor),
-        });
-        Rotation = 90;
-        Parent = Inner;
-    })
+    Library:TrackedConnect(InputService.InputEnded, function(Input)
+        if not Outer.Visible then
+            return
+        end
+        if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then
+            return
+        end
+
+        Popup:ClampToScreen()
+    end)
+
+    Library:MakeDraggable(Outer, 20)
 
     Popup.Outer = Outer
     Popup.Inner = Inner
@@ -6039,21 +6309,32 @@ function Library:CreateWindow(...)
         BackgroundColor3 = 'BackgroundColor';
         BorderColor3 = 'OutlineColor';
     });
-    local TabBarInner = Library:Create('Frame', {
+    local TabBarInner = Library:Create('ScrollingFrame', {
         BackgroundColor3 = Library.BackgroundColor;
         BorderColor3 = Color3.new(0, 0, 0);
         BorderMode = Enum.BorderMode.Inset;
         Size = UDim2.new(1, 0, 1, 0);
+        CanvasSize = UDim2.new(0, 0, 0, 0);
+        CanvasPosition = Vector2.new(0, 0);
+        ScrollingDirection = Enum.ScrollingDirection.X;
+        ElasticBehavior = Enum.ElasticBehavior.Never;
+        TopImage = '';
+        BottomImage = '';
+        ScrollBarThickness = Library.TabScrollBarThickness;
+        ScrollBarImageColor3 = Library.AccentColor;
         ZIndex = 1;
         Parent = TabBarOuter;
     });
+    TabBarInner:SetAttribute('TabScroll', true)
     Library:AddToRegistry(TabBarInner, {
         BackgroundColor3 = 'BackgroundColor';
+        ScrollBarImageColor3 = 'AccentColor';
     });
+    Library:MakeWheelScrollable(TabBarInner)
     local TabArea = Library:Create('Frame', {
         BackgroundTransparency = 1;
         Position = UDim2.new(0, 4, 0, 4);
-        Size = UDim2.new(1, -8, 1, -8);
+        Size = UDim2.new(1, -8, 1, -10);
         ZIndex = 1;
         Parent = TabBarInner;
     });
@@ -6063,6 +6344,9 @@ function Library:CreateWindow(...)
         SortOrder = Enum.SortOrder.LayoutOrder;
         Parent = TabArea;
     });
+    TabListLayout:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(function()
+        TabBarInner.CanvasSize = UDim2.fromOffset(TabListLayout.AbsoluteContentSize.X + 8, 0)
+    end)
     local MainSectionOuter = Library:Create('Frame', {
         BackgroundColor3 = Library.BackgroundColor;
         BorderColor3 = Library.OutlineColor;
@@ -6246,6 +6530,7 @@ function Library:CreateWindow(...)
             Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'MainColor';
             TabFrame.Visible = true;
             TabIndicator.Visible = true;
+            Library:ScrollIntoView(TabBarInner, TabButton)
         end;
         function Tab:HideTab()
             Blocker.BackgroundTransparency = 1;
@@ -6270,19 +6555,34 @@ function Library:CreateWindow(...)
             Parent = TabFrame;
         })
         Library:AddToRegistry(SubTabBar, { BackgroundColor3 = 'BackgroundColor' })
-        local SubTabButtons = Library:Create('Frame', {
+        local SubTabButtons = Library:Create('ScrollingFrame', {
             BackgroundTransparency = 1;
+            BorderSizePixel = 0;
             Position = UDim2.fromOffset(2, 2);
             Size = UDim2.new(1, -4, 1, -4);
+            CanvasSize = UDim2.new(0, 0, 0, 0);
+            CanvasPosition = Vector2.new(0, 0);
+            ScrollingDirection = Enum.ScrollingDirection.X;
+            ElasticBehavior = Enum.ElasticBehavior.Never;
+            TopImage = '';
+            BottomImage = '';
+            ScrollBarThickness = Library.SubTabScrollBarThickness;
+            ScrollBarImageColor3 = Library.AccentColor;
             ZIndex = 4;
             Parent = SubTabBar;
         })
-        Library:Create('UIListLayout', {
+        SubTabButtons:SetAttribute('SubTabScroll', true)
+        Library:AddToRegistry(SubTabButtons, { ScrollBarImageColor3 = 'AccentColor' })
+        Library:MakeWheelScrollable(SubTabButtons)
+        local SubTabLayout = Library:Create('UIListLayout', {
             FillDirection = Enum.FillDirection.Horizontal;
             SortOrder = Enum.SortOrder.LayoutOrder;
             Padding = UDim.new(0, 3);
             Parent = SubTabButtons;
         })
+        SubTabLayout:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(function()
+            SubTabButtons.CanvasSize = UDim2.fromOffset(SubTabLayout.AbsoluteContentSize.X + 4, 0)
+        end)
 
         local function CreateSubPage()
             local Page = Library:Create('Frame', {
@@ -6604,12 +6904,11 @@ function Library:CreateWindow(...)
                 for _, Side in next, BaseSides do
                     Side.Visible = false
                 end
+                Library:ScrollIntoView(SubTabButtons, Button)
             end
 
-            Button.InputBegan:Connect(function(Input)
-                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-                    SubTab:Show()
-                end
+            Library:ConnectTap(Button, function()
+                SubTab:Show()
             end)
             Library:AddFocusable(Button, { Activate = function() SubTab:Show() end })
 
@@ -6772,11 +7071,12 @@ function Library:CreateWindow(...)
 
                     BoxOuter.Size = UDim2.new(1, 0, 0, 20 + Size + 2 + 2);
                 end;
-                Button.InputBegan:Connect(function(Input)
-                    if (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) and not Library:MouseIsOverOpenedFrame() then
-                        Tab:Show();
-                        Tab:Resize();
-                    end;
+                Library:ConnectTap(Button, function()
+                    if Library:MouseIsOverOpenedFrame() then
+                        return
+                    end
+                    Tab:Show();
+                    Tab:Resize();
                 end);
 
                 Library:AddFocusable(Button, {
@@ -6833,10 +7133,8 @@ function Library:CreateWindow(...)
             return Tab:AddTabbox({ Name = Name, Side = 3; });
         end;
 
-        TabButton.InputBegan:Connect(function(Input)
-            if (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) then
-                Tab:ShowTab();
-            end;
+        Library:ConnectTap(TabButton, function()
+            Tab:ShowTab();
         end);
 
         table.insert(Library.TabButtonList, { Button = TabButton; Name = Name; })
