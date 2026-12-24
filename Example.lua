@@ -14,8 +14,118 @@ Library.ShowToggleFrameInKeybinds = true -- Make toggle keybinds work inside the
 Library.ShowCustomCursor = true -- Toggles the Linoria cursor globaly (Default value = true)
 Library.NotifySide = "Left" -- Changes the side of the notifications globaly (Left, Right) (Default value = Left)
 
--- Icons use the Molto provider. Example: Library:SetIconProvider("lucide")
--- Library:CreateIcon("moon", { Parent = someLabel })
+-- Style defaults. All of these can be changed at any time.
+-- Library.Outlines = true -- Set to false to remove borders and thick outline frames from every component.
+-- Library.PanelAccent = false -- Set to true to show the top accent stripe on panels, sections, modals and floating windows by default.
+-- Library:SetOutlinesEnabled(false) -- Same as setting Library.Outlines through the helper.
+-- Library:SetCustomization({ Outlines = false, PanelAccent = true, CornerRadius = 4, FontSize = 13, TextOutlines = false })
+-- Corner radius: Library:SetCornerRadius(6) or SetCustomization({ CornerRadius = 6 }) changes every window, panel, groupbox, component, watermark and overlay. Library:GetCornerRadius() reads it.
+-- Every window, panel, section, modal, groupbox, tabbox and overlay widget also has SetCornerRadius(Radius) and GetCornerRadius() for one item.
+-- Every window has SetTitle, SetSize, SetPosition, SetResizable, SetDraggable, SetLocked, SetPinned, SetTransparency and SetCornerRadius.
+-- Panels, sections, mini windows and floating windows have SetTitle, SetIcon, SetIconColor, RemoveIcon, SetAccent, SetCornerRadius, SetSize, SetPosition, SetCollapsed and SetTransparency.
+-- Modals have SetTitle, SetMessage, SetWidth, SetAccent, SetIcon, SetIconColor, RemoveIcon and SetCornerRadius.
+-- Window tab layouts: TabLayout = "Left", "Center", "Right", "Below" (centered), "BelowLeft", "BelowRight", "LeftSidebar" or "RightSidebar" (Default Left).
+-- TabSidebarWidth sets the sidebar width in pixels (Default 110). TabStyle and TabPosition are aliases for TabLayout.
+-- Tab button styles: TabButtonStyle = "Default", "Pill" or "Flat". Library:SetTabButtonStyle(Style) changes all windows.
+-- Window:SetTabLayout(Style), SetTabStyle(Style), GetTabLayout(), SetTabSidebarWidth(Width), GetTabSidebarWidth(), SetTabButtonStyle(Style), GetTabButtonStyle(), SetTabPadding(Padding), GetTabPadding().
+-- Built-in skins: "Default" and "Modern". Use Library:ApplySkin(Name), Library:RegisterSkin(Name, Skin), Library:GetSkin() and Library:SetSkin(NameOrTable).
+-- Skin inheritance: Library:RegisterSkin("My Modern", { Extends = "Modern", AccentColor = Color3.fromRGB(120, 200, 255), TabIcons = { Main = { "star", "★" } } }) copies "Modern" and deep merges the keys you list. Extends also accepts a skin table, and Base works as an alias.
+-- Inline overrides: Library:ApplySkin("Modern", { AccentColor = Color3.fromRGB(120, 200, 255) }) applies a merged copy and leaves the stored Modern skin untouched. Library:SetSkin(Name, Overrides) is the same. Library:MergeSkins(Base, Overrides) returns a merged table without applying it.
+-- Skin validation: unknown keys print a warning once. Library:ValidateSkin(Name, Skin) returns a list of unknown keys. Library:GetSkinKeys() returns every valid key. Set Library.WarnUnknownSkinKeys = false to silence warnings.
+-- Tokens: Library:SetTokens({ Padding = 8, Gap = 4, ControlHeight = 28, TitleSize = 12, AnimationStyle = "Quint" }). Padding sets groupbox padding, Gap sets groupbox gap, ControlHeight sets button and input height, TitleSize sets groupbox title size, and AnimationStyle sets the default tween easing. A skin can include a Tokens table. Applying a skin resets tokens to that skin. Library:GetToken(Name, Default), Library:GetTokens(), Library:ResetTokens().
+-- Animation: AnimationStyle sets the easing style for the whole UI and AnimationSpeed scales every duration. Every component accepts Animations, AnimationSpeed and AnimationStyle in its Info table, and has SetAnimation({ Enabled, Speed, Style }) and GetAnimation().
+-- Library:RefreshStyles() re-applies the active skin, tokens and per-window chrome options to every window and component.
+-- Skins restyle the whole UI: FontColor, MainColor, BackgroundColor, AccentColor, OutlineColor, RiskColor, WindowColor, TabBarColor, SidebarColor, SidebarDividerColor, GroupboxColor, PanelColor, TabButtonColor, TabHoverColor, TabActiveColor, SidebarActiveColor. Roles can be Color3 values or functions of Library colors, so theme changes also update the skin.
+-- Skin style keys: Font, FontSize, CornerRadius, WindowCornerRadius, Outlines, PanelAccent, Gradients, TabLayout, TabSidebarWidth, TabPadding, TabButtonStyle, SidebarTabCornerRadius, WindowTransparency, ApplyToWindows.
+-- Skin chrome keys: TopBarHeight, TopBarDivider, ShowTitle, ShowMapName, BrandText, BrandTitle (true shows the window title as the brand text), BrandIcon, BrandFallback, BrandPosition ("TopLeft" or "Sidebar"), BrandColor, BrandIconColor, BrandSize, BrandIconSize, BrandFont, TopBrandInset.
+-- Skin sidebar keys: SidebarFlush, SidebarColor, SidebarDivider, SidebarDividerColor, SidebarInset, SidebarBrandHeight, SidebarBrandInset, SidebarSearchInset, SidebarTabHeight, SidebarSections ({ MAIN = { "Combat", "Visuals" } }).
+-- Skin profile keys: SidebarProfile, SidebarProfileHeight, SidebarProfileInset, ProfileDisplayName, ProfileUsername, ProfileAvatar, ProfileNameFont, ProfileBadge, ProfileBadgeIcon, ProfileBadgeColor.
+-- Skin header keys: ActiveTabHeader ("TopBar" or "Content"), ActiveTabHeaderUppercase, ActiveTabHeaderAlign ("Center" or "Left"), ActiveTabHeaderInset, ActiveTabHeaderFont, ActiveTabHeaderColor, ActiveTabHeaderIconColor, SearchPosition ("TopBar" or "Sidebar"), SearchPlaceholder, SearchBackgroundColor, TopSearchWidth, TopSearchHeight, TopSearchRight, TopSearchCornerRadius, ContentHeaderInset, ContentHeaderHeight, ContentHeaderCornerRadius.
+-- Skin icon and label keys: TabIcons ({ Combat = { "crosshair", "◎" } }), GroupboxIcons, TabUppercase, GroupboxUppercase, GroupboxAccent ("Top", "Header", "Divider", "AccentFade" or "None"), GroupboxPadding, GroupboxGap, GroupboxCornerRadius, GroupboxTitleSize, GroupboxTitleFont, GroupboxIconColor. Unmatched tabs and groupboxes use the __default entry of TabIcons and GroupboxIcons.
+-- Skin control keys: ToggleStyle ("Default", "Checkbox" or "Switch"), ToggleCornerRadius, ToggleOffColor, ToggleKnobColor, ToggleKnobOnColor, CheckmarkColor, DropdownStyle ("Default" or "Inline"), SliderStyle ("Default" or "Slim"), SliderTrackHeight, SliderTrackColor, SliderKnob, SliderKnobColor, SliderKnobSize, SliderValueBadge, SliderValueBadgeColor, SliderValueColor, Animations, AnimationSpeed, AnimationStyle, WireframeDrag, ComponentStyle, ButtonCornerRadius, InputCornerRadius, KeyPickerCornerRadius, ColorSwatchSize, WatermarkStyle, KeybindStyle, NotificationStyle.
+-- Skin tab color keys: TabIndicator, TabIndicatorSide ("Top" or "Bottom"), TabTextActiveColor, TabTextInactiveColor, TabIconActiveColor, TabIconInactiveColor.
+-- Window chrome handles: Window.Chrome.TopBrand, TopBrandIcon, TopBrandLabel, SidebarHeader, SidebarBrand, SidebarBrandIcon, SidebarBrandLabel, SidebarSearch, SidebarSearchInput, SidebarProfile, SidebarProfileDivider, SidebarProfileAvatar, SidebarProfileImage, SidebarProfileName, SidebarProfileBadge, SidebarProfileTag, TopSearch, TopSearchInput, TopTabHeader, TopTabHeaderIcon, TopTabHeaderLabel, ContentHeader, ContentHeaderIcon, ContentHeaderLabel, HeaderDivider.
+-- Window search filter: Window:SetTabFilter(Text), Window:GetTabFilter(). The search matches tab names, groupbox titles and control labels, opens the first matching tab, filters groupboxes in that tab, and keeps all tabs visible when nothing matches. Clearing the search restores the previous tab. Window chrome refresh: Window:ApplyChrome().
+-- Per-window chrome: Window:SetChromeOptions({ TopBarHeight = 36, BrandText = "My Menu", BrandPosition = "TopLeft" }) overrides any chrome, sidebar, profile, header or search key for one window only. Window:GetChromeOptions() reads the overrides and Window:ResetChromeOptions() restores the skin values. Overrides stay until you reset them or destroy the window.
+-- Skin callbacks: OnApply(Skin, Library, Name), OnWindow(Window, Skin), OnTab(Tab, Skin), OnGroupbox(Groupbox, Skin), OnComponent(Component, Skin).
+-- Custom hooks: Library:AddStyleHook(function(Object, Kind, Extra) end) and Library:RemoveStyleHook(Hook). Kind is "Window", "Tab", "Groupbox" or "Component".
+-- Example: Library:ApplySkin({ MainColor = Color3.fromRGB(20, 20, 20), BackgroundColor = Color3.fromRGB(12, 12, 12), AccentColor = Color3.fromRGB(120, 200, 255), CornerRadius = 8, Outlines = false, TabLayout = "LeftSidebar", TabButtonStyle = "Pill", WindowColor = Color3.fromRGB(16, 16, 16), GroupboxColor = Color3.fromRGB(24, 24, 24) })
+-- Window handles for custom styling: Frame (or Outer), Inner, TitleLabel, MapNameLabel, ResizeGrip, TabBar, TabBarInner, TabArea, TabListLayout, TabContainer, MainSection, MainSectionInner.
+-- Tab handles: Frame, Button, Label, Indicator, Blocker, LeftSide, RightSide, MiddleSide, SubTabBar, SubTabButtons. Groupbox handles: Frame, Outer, Inner, Label, Container.
+--
+-- Every component has universal methods for script developers:
+-- Visible: SetVisible(Bool), Show(), Hide(), ToggleVisible()
+-- Enabled: SetEnabled(Bool)
+-- Text: SetText(Text), GetText()
+-- Value: GetValue(), SetValue(Value), OnChanged(Func), Refresh()
+-- Colors: SetColor(Color3), GetColor(), SetAccentColor(Color3), SetTextColor(Color3), SetCornerRadius(Radius), SetTransparency(Value)
+-- Layout: SetPosition(X, Y), GetPosition(), SetSize(UDim2 or Height), GetSize()
+-- Icons: SetIcon(Name, Fallback), GetIcon(), SetIconColor(Color3), RemoveIcon()
+-- Animation: SetAnimation({ Enabled, Speed, Style }), GetAnimation()
+-- Events: OnHover(Func), OnLeave(Func)
+-- Theme: SetTheme({ BackgroundColor, TextColor, AccentColor, Font, FontSize })
+-- Other: SetProperty(Name, Value), GetProperty(Name), Destroy()
+--
+-- Component Info tables also accept these optional keys:
+-- Visible, Disabled, BackgroundColor, TextColor, AccentColor, Transparency, CornerRadius, Size, TextSize, Font, OnHover, OnLeave
+-- Icon, IconFallback, IconColor, IconSize
+-- Animations, AnimationSpeed, AnimationStyle
+
+-- ICONS FOR EVERYTHING
+-- Icons use the Molto provider. An icon name comes from the provider, and the fallback is text used when the icon module cannot load.
+-- Set the provider once before creating UI:
+-- Library:SetIconProvider("lucide")
+--
+-- Plain Roblox instances can get an icon too:
+-- local Icon = Library:CreateIcon("moon", { Parent = someFrame }, "☾")
+-- local Icon = Library:AddIcon(someFrame, "moon", { Fallback = "☾", Color = Color3.fromRGB(255, 255, 255), Size = 14, Side = "Left" })
+-- Library:SetIcon(Icon, "star", "★")
+-- Library:SetIconColor(Icon, Color3.fromRGB(255, 167, 217))
+-- Library:RemoveIcon(Icon)
+-- AddIcon options: Fallback, Color, Size (number or UDim2), TextSize, Side ("Left" or "Right"), AnchorPoint, Position, ZIndex, Visible, Parent, Name.
+-- You can also pass a component handle to Library:AddIcon(Component, "star", { Fallback = "★" }).
+--
+-- Windows, tabs, sub tabs, tabbox tabs, groupboxes, modals, panels, sections, mini windows, floating windows, indicators and widgets accept icons.
+-- local Window = Library:CreateWindow({ Title = "Menu", Icon = "house", IconFallback = "⌂", IconColor = Color3.fromRGB(255, 255, 255) })
+-- Window:SetIcon("settings", "⚙")
+-- Window:SetIconColor(Color3.fromRGB(255, 167, 217))
+-- Window:RemoveIcon()
+-- local Tab = Window:AddTab("Main", "folder", "▸") -- Name, Icon, IconFallback
+-- local Tab = Window:AddTab({ Name = "Main", Icon = "folder", IconFallback = "▸" })
+-- Tab:SetIcon("star", "★")
+-- local SubTab = Tab:AddSubTab("General", "layers", "▤")
+-- local Groupbox = Tab:AddLeftGroupbox("Group", "box", "▣") -- AddRightGroupbox and AddMiddleGroupbox also accept Icon, IconFallback
+-- local Groupbox = Tab:AddGroupbox({ Side = 1, Name = "Group", Icon = "box", IconFallback = "▣", IconColor = Color3.fromRGB(255, 255, 255) })
+-- Groupbox:SetIcon("wrench", "⚒")
+-- Groupbox:SetIconColor(Color3.fromRGB(255, 167, 217))
+-- Groupbox:RemoveIcon()
+-- local Tabbox = Tab:AddRightTabbox({ Name = "Options" })
+-- local BoxTab = Tabbox:AddTab("General", "list", "≡")
+-- local Modal = Library:CreateModal({ Title = "Confirm", Icon = "triangle-alert", IconFallback = "⚠" })
+-- Modal:SetIcon("info", "ⓘ")
+-- local Section = Library:CreateSection({ Title = "Section", Icon = "move", IconFallback = "⠿", IconColor = Color3.fromRGB(255, 255, 255) })
+-- Section:SetIcon("star", "★")
+-- local Panel = Library:CreateFloatingWindow({ Title = "Panel", Icon = "sliders-vertical", IconFallback = "≡" })
+-- Panel:SetIcon("settings", "⚙")
+--
+-- Every component accepts Icon, IconFallback, IconColor and IconSize in its Info table.
+-- Every component handle has SetIcon(Name, Fallback), GetIcon(), SetIconColor(Color3) and RemoveIcon().
+-- If you call SetIcon on a component that already has an icon, the icon name changes. RemoveIcon removes it and restores the label position.
+-- LeftGroupBox:AddButton({ Text = "Play", Icon = "play", IconFallback = "▶", IconColor = Color3.fromRGB(255, 255, 255), Func = function() end })
+-- LeftGroupBox:AddToggle("MyToggle", { Text = "Enabled", Icon = "check", IconFallback = "✓", IconSize = 13 })
+-- LeftGroupBox:AddSlider("MySlider", { Text = "Volume", Icon = "volume-2", IconFallback = "♪", Default = 50, Min = 0, Max = 100, Rounding = 0 })
+-- LeftGroupBox:AddDropdown("MyDropdown", { Text = "Mode", Icon = "list", IconFallback = "≡", Values = { "A", "B" }, Default = "A" })
+-- LeftGroupBox:AddInput("MyInput", { Text = "Name", Icon = "user", IconFallback = "👤" })
+-- Labels, segmented controls, radio controls, range sliders, progress bars, text areas, key-value lists, tables, badges and images accept the same keys and methods.
+-- Toggle:AddKeyPicker("Keys", { Text = "Bind", Default = "F", Icon = "keyboard", IconFallback = "⌨" })
+-- Toggle:AddColorPicker("Color", { Default = Color3.fromRGB(255, 167, 217), Icon = "palette", IconFallback = "◉" })
+-- Context menu items already accept Icon and IconFallback in each item table.
+--
+-- Change or remove an icon after creation:
+-- local Button = LeftGroupBox:AddButton({ Text = "Mute", Func = function() end })
+-- Button:SetIcon("volume-x", "✕")
+-- Button:SetIconColor(Color3.fromRGB(255, 167, 217))
+-- Button:RemoveIcon()
 
 -- Notification options. Change these before you create the window.
 Library:SetNotifyConfig({
@@ -48,7 +158,10 @@ local Window = Library:CreateWindow({
 	UnlockMouseWhileOpen = true,
 	NotifySide = "Left",
 	TabPadding = 8,
-	MenuFadeTime = 0.2
+	MenuFadeTime = 0.2,
+	-- TabLayout = "LeftSidebar", -- Left, Center, Right, Below, BelowLeft, BelowRight, LeftSidebar, RightSidebar
+	-- TabSidebarWidth = 110, -- Width in pixels for sidebar layouts
+	-- TabButtonStyle = "Pill", -- Default, Pill, Flat
 })
 
 -- CALLBACK NOTE:
@@ -60,6 +173,8 @@ local Window = Library:CreateWindow({
 local Tabs = {
 	-- Creates a new tab titled Main
 	Main = Window:AddTab("Main"),
+	-- Creates a new tab titled Components
+	Components = Window:AddTab("Components"),
 	["UI Settings"] = Window:AddTab("UI Settings"),
 }
 
@@ -291,6 +406,15 @@ local MiniWindow = Library:CreateMiniWindow({
 })
 
 MiniWindow:AddLabel("Floating mini window")
+MiniWindow:AddToggle("MiniWindowToggle", {
+	Text = "Mini window toggle",
+	Default = true,
+})
+MiniWindow:AddSegmented("MiniWindowMode", {
+	Text = "Mode",
+	Values = { "Fast", "Safe" },
+	Default = "Fast",
+})
 MiniWindow:AddLabel("Mini window color"):AddColorPicker("MiniWindowColor", {
 	Default = Color3.fromRGB(255, 167, 217),
 	Title = "Mini window color",
@@ -302,6 +426,105 @@ LeftGroupBox:AddButton({
 		MiniWindow:Toggle()
 	end,
 	Tooltip = "Shows or hides the floating mini window",
+})
+
+-- Indicators and labels
+-- These widgets sit on the screen. Show, hide, move, and restyle them from any script.
+-- All on-screen widgets in this example start hidden. Only the Mobile Buttons and the Watermark are on by default.
+
+-- A static indicator pinned to the top right corner. It stays forever once shown.
+local ReadyIndicator = Library:CreateIndicator({
+	Shape = "Pill",
+	Text = "Ready",
+	Anchor = "TopRight",
+	Offset = Vector2.new(-12, 12),
+	Duration = 0, -- 0 or nil means it stays on screen forever
+	Enter = "SlideDown",
+	Exit = "SlideUp",
+	Visible = false,
+})
+
+-- A floating indicator. Drag it anywhere on the screen.
+local FloatingIndicator = Library:CreateFloatingIndicator({
+	Shape = "Pill",
+	Text = "Floating indicator",
+	Position = UDim2.fromOffset(720, 120),
+	Icon = "move",
+	Visible = false,
+	OnClick = function(Indicator)
+		Indicator:SetText("Clicked!")
+	end,
+})
+
+-- A static label pinned to the bottom left corner.
+local StaticLabel = Library:CreateStaticLabel({
+	Text = "Static label",
+	Anchor = "BottomLeft",
+	Offset = Vector2.new(12, -12),
+	Accent = false,
+	Visible = false,
+})
+
+-- A floating label. Drag it anywhere. Title and Value are optional.
+local FloatingLabel = Library:CreateFloatingLabel({
+	Title = "FPS",
+	Text = "60",
+	Value = "stable",
+	Position = UDim2.fromOffset(720, 160),
+	AccentSide = "Left",
+	Visible = false,
+})
+
+-- Custom buttons can be added to a label. They run a callback when tapped.
+FloatingLabel:AddButton({
+	Text = "Reset",
+	Func = function()
+		FloatingLabel:SetText("60")
+		FloatingLabel:SetValue("stable")
+	end,
+})
+
+-- An indicator that shows for 2 seconds. Use Show(Text) to bring it back.
+local SavedIndicator = Library:CreateIndicator({
+	Shape = "Pill",
+	Text = "Saved!",
+	Anchor = "Bottom",
+	Offset = Vector2.new(0, -14),
+	Duration = 2,
+	Enter = "SlideUp",
+	Exit = "SlideDown",
+	Visible = false,
+})
+
+-- An on-screen button that opens the mini window.
+local ScreenButton = Library:CreateOnScreenButton({
+	Text = "Mini window",
+	Icon = "app-window",
+	Position = UDim2.fromOffset(720, 210),
+	Visible = false,
+	OnClick = function()
+		MiniWindow:Toggle()
+	end,
+})
+
+-- An on-screen button with an on and off state.
+local ToggleButton = Library:CreateOnScreenButton({
+	Text = "Auto",
+	Position = UDim2.fromOffset(720, 248),
+	ToggleMode = true,
+	Active = false,
+	Visible = false,
+	OnToggle = function(Active)
+		print("[cb] On-screen button toggled:", Active)
+	end,
+})
+
+LeftGroupBox:AddButton({
+	Text = "Show timed indicator",
+	Func = function()
+		SavedIndicator:Show("Saved!")
+	end,
+	Tooltip = "Shows a pill indicator that hides after 2 seconds",
 })
 
 --[[
@@ -734,6 +957,15 @@ Options.GradientPicker:OnGradientChanged(function(Sequence)
 	print("[cb] Gradient changed:", Sequence)
 end)
 
+-- Gradient theme colors
+-- Theme color pickers apply their gradient to the UI when you switch them to Gradient mode.
+-- You can also set a theme gradient from code. Pass nil to return to the solid color.
+-- Library:SetThemeGradient("AccentColor", ColorSequence.new({
+-- 	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 167, 217)),
+-- 	ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 170, 255)),
+-- }))
+-- Library:SetThemeGradient("AccentColor", nil)
+
 -- Label:AddKeyPicker
 -- Arguments: Idx, Info
 
@@ -896,38 +1128,26 @@ SecretDepbox:SetupDependencies({
 -- Sets the watermark visibility
 Library:SetWatermarkVisibility(true)
 
--- Example of dynamically-updating watermark with common traits (fps and ping)
-local FrameTimer = tick()
-local FrameCounter = 0;
-local FPS = 60;
-local GetPing = (function() return math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()) end)
-local CanDoPing = pcall(function() return GetPing(); end)
+-- Structured watermark: title, version badge, user, verified badge, live clock and date.
+-- Default shows the classic text: Title | FPS | Ping | players (like 1/20), with an animated player count.
+-- Modern shows the structured badges. Add ShowFPS = true, ShowPing = true or ShowPlayers = true to show those there too.
+-- Pass ShowFPS = false, ShowPing = false or ShowPlayers = false to hide them on Default.
+Library:SetWatermark("Example menu", {
+	Version = "1.0.0",
+	User = game:GetService("Players").LocalPlayer.Name,
+	Verified = true,
+	ShowClock = true,
+	ShowDate = true,
+})
 
-local WatermarkConnection = game:GetService("RunService").RenderStepped:Connect(function()
-	FrameCounter += 1;
-
-	if (tick() - FrameTimer) >= 1 then
-		FPS = FrameCounter;
-		FrameTimer = tick();
-		FrameCounter = 0;
-	end;
-
-	if CanDoPing then
-		Library:SetWatermark(("LinoriaLib demo | %d fps | %d ms"):format(
-			math.floor(FPS),
-			GetPing()
-		));
-	else
-		Library:SetWatermark(("LinoriaLib demo | %d fps"):format(
-			math.floor(FPS)
-		));
-	end
-end);
+local WatermarkConnection = nil
 
 local ControllerConnection
 
 Library:OnUnload(function()
-	WatermarkConnection:Disconnect()
+	if WatermarkConnection then
+		WatermarkConnection:Disconnect()
+	end
 
 	if ControllerConnection then
 		ControllerConnection:Disconnect()
@@ -944,7 +1164,6 @@ local MenuGroup = SettingsTab:AddLeftGroupbox("Menu")
 
 MenuGroup:AddToggle("KeybindMenuOpen", { Default = Library.KeybindFrame.Visible, Text = "Open Keybind Menu", Callback = function(value) Library.KeybindFrame.Visible = value end })
 MenuGroup:AddToggle("ShowCustomCursor", { Text = "Custom Cursor", Default = Library.ShowCustomCursor ~= false, Callback = function(Value) Library.ShowCustomCursor = Value end })
-
 local WatermarkToggle = MenuGroup:AddToggle("Watermark", {
 	Text = (Library.Watermark and Library.Watermark.Visible) and "Hide Watermark" or "Show Watermark",
 	Default = (Library.Watermark and Library.Watermark.Visible) or false,
@@ -1120,6 +1339,338 @@ if Library.IsTouchDevice then
 		{ Options.MobileClickMode, "Hold" }
 	})
 end
+
+-- Components tab
+-- New components, floating sections, modal dialogs, context menus and floating windows.
+-- All of them use the same library style and theme system.
+local ComponentsTab = Tabs.Components
+local CompLeft = ComponentsTab:AddLeftGroupbox("Components")
+local CompRight = ComponentsTab:AddRightGroupbox("More components")
+
+CompLeft:AddDropdown("TabLayout", {
+	Text = "Tab layout",
+	Values = { "Left", "Center", "Right", "Below", "BelowLeft", "BelowRight", "LeftSidebar", "RightSidebar" },
+	Default = Window:GetTabLayout(),
+	Callback = function(Value)
+		Window:SetTabLayout(Value)
+	end,
+})
+CompLeft:AddSlider("TabSidebarWidth", {
+	Text = "Sidebar width",
+	Default = Window:GetTabSidebarWidth(),
+	Min = 64,
+	Max = 260,
+	Rounding = 0,
+	Suffix = "px",
+	Callback = function(Value)
+		Window:SetTabSidebarWidth(Value)
+	end,
+})
+CompLeft:AddDropdown("TabButtonStyle", {
+	Text = "Tab button style",
+	Values = { "Default", "Pill", "Flat" },
+	Default = Window:GetTabButtonStyle(),
+	Callback = function(Value)
+		Window:SetTabButtonStyle(Value)
+	end,
+})
+CompLeft:AddDropdown("Skin", {
+	Text = "Skin",
+	Values = { "Default", "Modern" },
+	Default = Library:GetSkin() or "Default",
+	Callback = function(Value)
+		Library:ApplySkin(Value)
+		if ThemeManager and ThemeManager.SyncFromLibrary then
+			ThemeManager:SyncFromLibrary()
+		end
+		if Options.TabLayout then Options.TabLayout:SetValue(Window:GetTabLayout()) end
+		if Options.TabSidebarWidth then Options.TabSidebarWidth:SetValue(Window:GetTabSidebarWidth()) end
+		if Options.TabButtonStyle then Options.TabButtonStyle:SetValue(Window:GetTabButtonStyle()) end
+		if Options.CornerRadius then Options.CornerRadius:SetValue(Library:GetCornerRadius().Offset) end
+	end,
+})
+CompLeft:AddSlider("CornerRadius", {
+	Text = "Corner radius",
+	Default = Library:GetCornerRadius().Offset,
+	Min = 0,
+	Max = 24,
+	Rounding = 0,
+	Suffix = "px",
+	Callback = function(Value)
+		Library:SetCornerRadius(Value)
+	end,
+})
+
+CompLeft:AddSegmented("DemoSegmented", {
+	Text = "Segmented control",
+	Values = { "Low", "Medium", "High" },
+	Default = "Medium",
+	Callback = function(Value)
+		print("[cb] Segmented:", Value)
+	end,
+})
+
+CompLeft:AddSegmented("DemoMultiSegmented", {
+	Text = "Multi select",
+	Values = { "A", "B", "C" },
+	Default = { "A" },
+	Multi = true,
+})
+
+CompLeft:AddRadio("DemoRadio", {
+	Text = "Quality",
+	Values = { "Performance", "Balanced", "Quality" },
+	Default = "Balanced",
+})
+
+CompLeft:AddRangeSlider("DemoRange", {
+	Text = "Range slider",
+	Min = 0,
+	Max = 100,
+	Rounding = 0,
+	Default = { 25, 75 },
+	Suffix = "%",
+})
+
+CompLeft:AddProgress("DemoProgress", {
+	Text = "Progress",
+	Default = 40,
+	Min = 0,
+	Max = 100,
+})
+
+CompLeft:AddTextArea("DemoTextArea", {
+	Text = "Notes",
+	Placeholder = "Write something...",
+	Default = "",
+	Height = 60,
+})
+
+CompRight:AddKeyValue("DemoKeyValue", {
+	Text = "Key values",
+	Rows = {
+		{ Label = "Player", Value = "Tester" },
+		{ Label = "Status", Value = "Ready" },
+	},
+})
+
+CompRight:AddTable("DemoTable", {
+	Text = "Players",
+	Columns = { "Name", "Score" },
+	Rows = { { "Alice", 10 }, { "Bob", 20 } },
+	MaxHeight = 100,
+})
+
+CompRight:AddBadge("DemoBadge", {
+	Text = "Status",
+	Badge = "New",
+})
+
+CompRight:AddImage("DemoImage", {
+	Text = "Image",
+	Image = "rbxasset://textures/ui/GuiImagePlaceholder.png",
+	Height = 80,
+	Caption = "Image component",
+})
+
+-- Movable and connectable sections (floating groupbox-style panels).
+-- Drag a section by its title bar. Drag a connected section to move the whole group.
+-- Drop a section near another one to snap and connect them automatically.
+local SectionA = ComponentsTab:AddSection("Section A", {
+	Position = UDim2.fromOffset(120, 140),
+	Width = 220,
+	Visible = false,
+	Icon = "move",
+	IconFallback = "⠿",
+})
+SectionA:AddLabel("Movable section")
+SectionA:AddToggle("SectionAToggle", {
+	Text = "Section toggle",
+	Default = true,
+})
+SectionA:AddSlider("SectionASlider", {
+	Text = "Section slider",
+	Default = 50,
+	Min = 0,
+	Max = 100,
+	Rounding = 0,
+})
+
+local SectionB = Library:CreateSection({
+	Title = "Section B",
+	Position = UDim2.fromOffset(430, 140),
+	Width = 220,
+	Visible = false,
+	Icon = "settings",
+	IconFallback = "⚙",
+})
+SectionB:AddSegmented("SectionBMode", {
+	Text = "Mode",
+	Values = { "One", "Two" },
+	Default = "One",
+})
+SectionB:AddProgress("SectionBProgress", {
+	Text = "Status",
+	Default = 70,
+})
+SectionA:Connect(SectionB, { Snap = false })
+
+local SectionsButton = CompLeft:AddButton({
+	Text = "Show / hide sections",
+	Func = function()
+		if SectionA.Visible then
+			SectionA:Hide()
+			SectionB:Hide()
+		else
+			SectionA:Show()
+			SectionB:Show()
+		end
+	end,
+	Tooltip = "Toggles the floating sections",
+})
+
+CompLeft:AddButton({
+	Text = "Connect / disconnect sections",
+	Func = function()
+		if SectionA:IsConnected(SectionB) then
+			SectionA:Disconnect(SectionB)
+			Library:Notify("Sections disconnected", 2)
+		else
+			SectionA:Connect(SectionB)
+			Library:Notify("Sections connected", 2)
+		end
+	end,
+})
+
+local FloatingWindowDemo = Library:CreateFloatingWindow({
+	Title = "Floating window",
+	Position = UDim2.fromOffset(140, 170),
+	Width = 240,
+	Visible = false,
+	Builder = function(Panel)
+		Panel:AddLabel("Floating window content")
+		Panel:AddToggle("FloatingDemoToggle", {
+			Text = "Floating toggle",
+			Default = false,
+		})
+		Panel:AddSegmented("FloatingDemoSeg", {
+			Text = "Mode",
+			Values = { "A", "B" },
+			Default = "A",
+		})
+	end,
+})
+
+CompLeft:AddButton({
+	Text = "Show / hide floating window",
+	Func = function()
+		FloatingWindowDemo:Toggle()
+	end,
+})
+
+CompLeft:AddButton({
+	Text = "Toggle outlines for every component",
+	Tooltip = "Removes or restores borders and thick outline frames",
+	Func = function()
+		Library:SetOutlinesEnabled(not Library.Outlines)
+		Library:Notify(Library.Outlines and "Outlines on" or "Outlines off", 2)
+	end,
+})
+
+CompLeft:AddButton({
+	Text = "Toggle floating window accent stripe",
+	Tooltip = "Shows or hides the top accent stripe on the floating window",
+	Func = function()
+		FloatingWindowDemo:SetAccent(FloatingWindowDemo.AccentThickness == 0)
+		Library:Notify(FloatingWindowDemo.AccentThickness > 0 and "Accent on" or "Accent off", 2)
+	end,
+})
+
+local StyleDemoButton = CompLeft:AddButton({
+	Text = "Style me with the component API",
+	Tooltip = "Calls SetColor, SetCornerRadius and SetText on this button",
+	Func = function()
+		StyleDemoButton:SetColor(Color3.fromRGB(45, 45, 60))
+		StyleDemoButton:SetCornerRadius(8)
+		StyleDemoButton:SetText("Custom styled!")
+	end,
+})
+-- Other methods you can call on any component handle, for example StyleDemoButton:
+-- StyleDemoButton:SetVisible(false)
+-- StyleDemoButton:SetEnabled(false)
+-- StyleDemoButton:SetTextColor(Color3.fromRGB(255, 255, 255))
+-- StyleDemoButton:SetTransparency(0.1)
+-- StyleDemoButton:SetTheme({ BackgroundColor = Color3.fromRGB(30, 30, 40), TextColor = Color3.fromRGB(255, 255, 255), FontSize = 14 })
+-- StyleDemoButton:OnHover(function(Component) end)
+-- StyleDemoButton:OnLeave(function(Component) end)
+-- StyleDemoButton:Destroy()
+
+local StyleDemoSlider = CompLeft:AddSlider("StyleDemoSlider", {
+	Text = "Custom accent slider",
+	Default = 50,
+	Min = 0,
+	Max = 100,
+	Rounding = 0,
+})
+-- Slider fill uses the accent target, so SetAccentColor changes the fill color.
+StyleDemoSlider:SetAccentColor(Color3.fromRGB(255, 167, 217))
+-- StyleDemoSlider:SetColor(Color3.fromRGB(28, 28, 36)) -- Changes the control background color.
+-- StyleDemoSlider:SetText("New title") -- Changes the title label.
+-- Info keys also work when creating the component:
+-- CompLeft:AddSlider("OtherSlider", { Text = "Other", Default = 25, Min = 0, Max = 100, AccentColor = Color3.fromRGB(120, 200, 255), BackgroundColor = Color3.fromRGB(25, 25, 32), CornerRadius = 5 })
+
+CompLeft:AddButton({
+	Text = "Open modal",
+	Func = function()
+		Library:CreateModal({
+			Title = "Confirm action",
+			Text = "This modal dialog follows the library style and theme.",
+			ConfirmText = "Confirm",
+			CancelText = "Cancel",
+			OnConfirm = function()
+				Library:Notify("Confirmed!", 2)
+			end,
+			OnCancel = function()
+				Library:Notify("Cancelled", 2)
+			end,
+			Builder = function(Modal)
+				Modal:AddToggle("ModalDemoToggle", {
+					Text = "Modal toggle",
+					Default = true,
+				})
+				Modal:AddSlider("ModalDemoSlider", {
+					Text = "Modal slider",
+					Default = 50,
+					Min = 0,
+					Max = 100,
+					Rounding = 0,
+				})
+			end,
+		})
+	end,
+})
+
+CompLeft:AddButton({
+	Text = "Open context menu",
+	Func = function()
+		Library:CreateContextMenu({
+			Title = "Actions",
+			Position = UDim2.fromOffset(360, 240),
+			Items = {
+				{ Text = "Copy", Shortcut = "Ctrl+C", Icon = "copy", IconFallback = "⧉", Callback = function()
+					Library:Notify("Copied", 2)
+				end },
+				{ Text = "Duplicate", Callback = function()
+					Library:Notify("Duplicated", 2)
+				end },
+				{ Separator = true },
+				{ Text = "Delete", Risk = true, Callback = function()
+					Library:Notify("Deleted", 2)
+				end },
+			},
+		})
+	end,
+})
 
 -- Addons:
 -- SaveManager (Allows you to have a configuration system)
